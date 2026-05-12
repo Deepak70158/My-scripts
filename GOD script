@@ -1,0 +1,283 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local char, hrp, hum
+
+local function getChar()
+    char = player.Character
+    hrp  = char and char:FindFirstChild("HumanoidRootPart")
+    hum  = char and char:FindFirstChild("Humanoid")
+end
+getChar()
+
+local flySpeed  = 50
+local maxHeight = 500
+local isFlying  = false
+local isNoclip  = false
+local goUp, goDown = false, false
+local flyConn, noclipConn
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "FlyGUI"
+sg.ResetOnSpawn = false
+sg.Parent = player.PlayerGui
+
+local godBtn = Instance.new("TextButton")
+godBtn.Size = UDim2.new(0, 70, 0, 28)
+godBtn.Position = UDim2.new(0, 10, 0, 10)
+godBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 210)
+godBtn.Text = "⚡ GOD"
+godBtn.TextColor3 = Color3.new(1,1,1)
+godBtn.TextScaled = true
+godBtn.Font = Enum.Font.GothamBold
+godBtn.BorderSizePixel = 0
+godBtn.ZIndex = 10
+godBtn.Parent = sg
+Instance.new("UICorner", godBtn).CornerRadius = UDim.new(0, 8)
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 340)
+frame.Position = UDim2.new(0, 10, 0, 45)
+frame.BackgroundColor3 = Color3.fromRGB(12, 12, 22)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Visible = true
+frame.Parent = sg
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(60, 60, 200)
+stroke.Thickness = 1.5
+stroke.Parent = frame
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 30)
+titleBar.BackgroundColor3 = Color3.fromRGB(35, 35, 190)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = frame
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 10)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1,0,1,0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "✈ Fly GUI"
+titleLbl.TextColor3 = Color3.new(1,1,1)
+titleLbl.TextScaled = true
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.Parent = titleBar
+
+local function makeBtn(txt, col, y, w, x)
+    w = w or 0.9; x = x or 0.05
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(w, 0, 0, 30)
+    b.Position = UDim2.new(x, 0, 0, y)
+    b.BackgroundColor3 = col
+    b.Text = txt
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextScaled = true
+    b.Font = Enum.Font.GothamBold
+    b.BorderSizePixel = 0
+    b.Parent = frame
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    return b
+end
+
+local function makeBox(default, y, placeholder)
+    local b = Instance.new("TextBox")
+    b.Size = UDim2.new(0.9, 0, 0, 26)
+    b.Position = UDim2.new(0.05, 0, 0, y)
+    b.BackgroundColor3 = Color3.fromRGB(25, 25, 45)
+    b.Text = default
+    b.PlaceholderText = placeholder or ""
+    b.PlaceholderColor3 = Color3.fromRGB(120,120,150)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextScaled = true
+    b.Font = Enum.Font.Gotham
+    b.BorderSizePixel = 0
+    b.Parent = frame
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    return b
+end
+
+local function makeLbl(txt, y)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(0.9, 0, 0, 14)
+    l.Position = UDim2.new(0.05, 0, 0, y)
+    l.BackgroundTransparency = 1
+    l.Text = txt
+    l.TextColor3 = Color3.fromRGB(150, 150, 200)
+    l.TextScaled = true
+    l.Font = Enum.Font.Gotham
+    l.Parent = frame
+    return l
+end
+
+local FlyBtn    = makeBtn("FLY: OFF",    Color3.fromRGB(0,150,65),  36)
+local NoclipBtn = makeBtn("NOCLIP: OFF", Color3.fromRGB(100,0,180), 73)
+
+makeLbl("Fly Speed:", 112)
+local FlyInput = makeBox("50", 128, "e.g. 100")
+
+makeLbl("Max Height:", 162)
+local HeightInput = makeBox("500", 178, "e.g. 500")
+
+makeLbl("Vertical:", 212)
+local UpBtn   = makeBtn("▲ UP",   Color3.fromRGB(0,110,200), 228, 0.43, 0.05)
+local DownBtn = makeBtn("▼ DOWN", Color3.fromRGB(170,60,0),  228, 0.43, 0.52)
+
+makeLbl("Walk Speed:", 268)
+local WalkInput = makeBox("16", 284, "e.g. 50")
+
+local ApplyBtn = makeBtn("✔ Apply", Color3.fromRGB(150,85,0), 318)
+
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1, 0, 0, 16)
+statusLbl.Position = UDim2.new(0, 0, 1, 2)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "Height: 0 / 500"
+statusLbl.TextColor3 = Color3.fromRGB(100,200,100)
+statusLbl.TextScaled = true
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.Parent = frame
+
+godBtn.MouseButton1Click:Connect(function()
+    frame.Visible = not frame.Visible
+    godBtn.BackgroundColor3 = frame.Visible
+        and Color3.fromRGB(40,40,210)
+        or  Color3.fromRGB(80,80,80)
+end)
+
+-- ===== FLY =====
+local function startFly()
+    getChar()
+    if not hrp or not hum then return end
+    hum.PlatformStand = true
+
+    local bv = Instance.new("BodyVelocity")
+    bv.Velocity = Vector3.zero
+    bv.MaxForce = Vector3.new(1e6,1e6,1e6)
+    bv.Parent = hrp
+
+    local bg = Instance.new("BodyGyro")
+    bg.MaxTorque = Vector3.new(4e5,4e5,4e5)
+    bg.D = 100; bg.P = 1e4
+    bg.CFrame = hrp.CFrame
+    bg.Parent = hrp
+
+    flyConn = RunService.Heartbeat:Connect(function()
+        if not isFlying then
+            bv:Destroy(); bg:Destroy()
+            if hum then hum.PlatformStand = false end
+            flyConn:Disconnect()
+            return
+        end
+        if not hrp or not hrp.Parent then getChar(); return end
+
+        local md = hum.MoveDirection
+        local horizontal = Vector3.new(md.X, 0, md.Z)
+
+        local vertY = 0
+        if goUp   then vertY =  1 end
+        if goDown then vertY = -1 end
+        if UIS:IsKeyDown(Enum.KeyCode.Space)       then vertY =  1 end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then vertY = -1 end
+
+        local curY = hrp.Position.Y
+        if curY >= maxHeight and vertY > 0 then
+            vertY = 0
+            statusLbl.Text = "⚠ Max: "..maxHeight
+            statusLbl.TextColor3 = Color3.fromRGB(255,200,0)
+        else
+            statusLbl.Text = "H: "..math.floor(curY).."/"..maxHeight
+            statusLbl.TextColor3 = Color3.fromRGB(100,200,100)
+        end
+
+        local dir = horizontal + Vector3.new(0, vertY, 0)
+        if dir.Magnitude > 1 then dir = dir.Unit end
+        bv.Velocity = dir * flySpeed
+
+        if horizontal.Magnitude > 0.1 then
+            bg.CFrame = CFrame.new(Vector3.zero, horizontal)
+        end
+    end)
+end
+
+-- ===== NOCLIP (FIXED) =====
+local function startNoclip()
+    noclipConn = RunService.Stepped:Connect(function()
+        if not isNoclip then
+            noclipConn:Disconnect()
+            if char then
+                for _,p in pairs(char:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        p.CanCollide = true
+                    end
+                end
+            end
+            return
+        end
+        if char then
+            for _,p in pairs(char:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    p.CanCollide = false
+                end
+            end
+            if hrp then
+                hrp.CanCollide = false
+            end
+        end
+    end)
+end
+
+-- ===== EVENTS =====
+FlyBtn.MouseButton1Click:Connect(function()
+    isFlying = not isFlying
+    if isFlying then
+        flySpeed  = tonumber(FlyInput.Text)   or 50
+        maxHeight = tonumber(HeightInput.Text) or 500
+        FlyBtn.Text = "FLY: ON"
+        FlyBtn.BackgroundColor3 = Color3.fromRGB(210,30,30)
+        startFly()
+    else
+        FlyBtn.Text = "FLY: OFF"
+        FlyBtn.BackgroundColor3 = Color3.fromRGB(0,150,65)
+        goUp = false; goDown = false
+    end
+end)
+
+NoclipBtn.MouseButton1Click:Connect(function()
+    isNoclip = not isNoclip
+    NoclipBtn.Text = isNoclip and "NOCLIP: ON" or "NOCLIP: OFF"
+    NoclipBtn.BackgroundColor3 = isNoclip
+        and Color3.fromRGB(180,0,255)
+        or  Color3.fromRGB(100,0,180)
+    if isNoclip then startNoclip() end
+end)
+
+UpBtn.MouseButton1Down:Connect(function()   goUp = true  end)
+UpBtn.MouseButton1Up:Connect(function()     goUp = false end)
+DownBtn.MouseButton1Down:Connect(function() goDown = true  end)
+DownBtn.MouseButton1Up:Connect(function()   goDown = false end)
+
+ApplyBtn.MouseButton1Click:Connect(function()
+    flySpeed  = tonumber(FlyInput.Text)   or flySpeed
+    maxHeight = tonumber(HeightInput.Text) or maxHeight
+    getChar()
+    local ws = tonumber(WalkInput.Text)
+    if hum and ws then hum.WalkSpeed = ws end
+end)
+
+player.CharacterAdded:Connect(function(newChar)
+    task.wait(0.5)
+    char = newChar
+    hrp  = char:WaitForChild("HumanoidRootPart")
+    hum  = char:WaitForChild("Humanoid")
+    isFlying = false; isNoclip = false
+    goUp = false; goDown = false
+    FlyBtn.Text = "FLY: OFF"
+    NoclipBtn.Text = "NOCLIP: OFF"
+    FlyBtn.BackgroundColor3 = Color3.fromRGB(0,150,65)
+    NoclipBtn.BackgroundColor3 = Color3.fromRGB(100,0,180)
+end)
